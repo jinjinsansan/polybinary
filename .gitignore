@@ -1,0 +1,29 @@
+# 秘密鍵・API認証情報（絶対にコミット禁止）
+.env
+.env.local
+.env.*.local
+
+# ログ・実行時ファイル
+logs/
+*.pid
+*.stop
+
+# ステートファイル（各自の取引状態）
+state_a.json
+state_b.json
+state_c.json
+state_d.json
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Claude Code
+.claude/
+
+# その他
+bingx-agent-prompt.md
+polymarket-bot-spec.md

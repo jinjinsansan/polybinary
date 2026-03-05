@@ -1,0 +1,17 @@
+# === 取引設定 ===
+unit_size: 1.0              # 15m シナリオのユニットサイズ ($)
+unit_size_5m: 1.0           # 5m シナリオのユニットサイズ ($)
+max_daily_loss: 999999.0     # 日次最大損失 ($) 制限なし
+min_signal_strength: 1       # 最低シグナル強度 (1-8)
+
+# === Telegram ===
+telegram_token: ""           # BotFatherから取得
+telegram_chat_id: ""         # あなたのChat ID
+
+# === リサーチ設定 ===
+news_lookback_minutes: 30    # ニュース遡り時間
+technical_candle_count: 100  # テクニカル分析のローソク足数
+
+# === セーフティ ===
+max_consecutive_losses: 999  # 連続負け上限 制限なし
+max_position_usd: 999999.0  # 最大ポジションサイズ 制限なし
