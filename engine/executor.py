@@ -31,6 +31,7 @@ class OrderExecutor:
             signature_type=2,
             funder=funder,
         )
+        self._cached_balance: float = 999.0  # ネットワークエラー時のフォールバック用
         # ウォレットからAPI認証情報を自動導出
         self._refresh_api_creds()
         logger.info("Polymarket API認証完了")
@@ -163,6 +164,7 @@ class OrderExecutor:
                 balance_raw = result.get("balance", "0")
                 balance = int(balance_raw) / 1_000_000
                 logger.info(f"残高: ${balance:.2f}")
+                self._cached_balance = balance  # 正常取得時にキャッシュ更新
                 return balance
             except Exception as e:
                 err_str = str(e)
@@ -171,9 +173,10 @@ class OrderExecutor:
                         logger.warning("残高取得で401。API認証を再取得して再試行...")
                         self._refresh_api_creds()
                         continue
-                logger.error(f"残高取得エラー: {e}")
-                return 0.0
-        return 0.0
+                # ネットワークエラーはキャッシュ残高で継続（0を返してトレードを止めない）
+                logger.warning(f"残高取得エラー（ネットワーク）: {e} → キャッシュ残高 ${self._cached_balance:.2f} を使用")
+                return self._cached_balance
+        return self._cached_balance
 
     def find_active_btc_binary(self, timeframe: str = "5m") -> dict | None:
         """次に開始するBTC Up/Down市場を検索

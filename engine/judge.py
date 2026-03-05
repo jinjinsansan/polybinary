@@ -6,54 +6,40 @@ logger = logging.getLogger("polymarket-bot.engine.judge")
 
 
 class TradingJudge:
-    """3本柱リサーチの統合スコアからエントリー方向・タイプを決定"""
+    """3本柱リサーチの統合スコアからエントリー方向を決定
+
+    柱1: マクロトレンド（4h + 1h EMA20）  -2 〜 +2
+    柱2: MACDダイバージェンス（15m）      -1 〜 +1
+    柱3: 短期モメンタム（直近5本 15m）    -1 〜 +1
+    合計スコア範囲: -4 〜 +4
+
+    エントリー条件: |score| >= 2
+        score >= +2 → LONG（Upベット）
+        score <= -2 → SHORT（Downベット）
+        |score| < 2 → NEUTRAL（見送り）
+    """
 
     def __init__(self, analyzers: dict):
         self.analyzers = analyzers
 
     def get_composite_score(self, market_token_id: str) -> dict:
-        """3本柱の統合スコアを算出
-
-        Returns:
-            {
-                "scores": {柱名: スコア},
-                "total": 合計スコア (-6〜+6),
-                "direction": "LONG" / "SHORT" / "NEUTRAL",
-                "strength": 0〜6,
-                "trade_type": "順張り" / "逆張り" / "見送り",
-                "timeframe": "5m" / "15m",
-            }
-        """
         scores = {
-            "hyperliquid_onchain": self.analyzers["hl"].score(),
-            "polymarket_flow": self.analyzers["pm"].score(market_token_id),
-            "technical_sr": self.analyzers["tech"].score(),
+            "macro_trend":      self.analyzers["macro"].score(),
+            "macd_divergence":  self.analyzers["macd"].score(),
+            "momentum":         self.analyzers["momentum"].score(),
         }
 
-        total = sum(scores.values())  # -6 〜 +6
+        total = sum(scores.values())
         abs_total = abs(total)
 
-        # 方向判定
-        if total > 0:
+        if total >= 2:
             direction = "LONG"
-        elif total < 0:
+        elif total <= -2:
             direction = "SHORT"
         else:
             direction = "NEUTRAL"
 
-        # トレードタイプ判定
-        if abs_total >= 2:
-            trade_type = "順張り"
-        elif abs_total == 1:
-            trade_type = "逆張り"
-        else:
-            trade_type = "見送り"
-
-        # 時間足選択
-        if abs_total >= 4:
-            timeframe = "15m"
-        else:
-            timeframe = "5m"
+        trade_type = "見送り" if direction == "NEUTRAL" else "順張り"
 
         result = {
             "scores": scores,
@@ -61,12 +47,10 @@ class TradingJudge:
             "direction": direction,
             "strength": abs_total,
             "trade_type": trade_type,
-            "timeframe": timeframe,
         }
 
         logger.info(
-            f"判断結果: total={total}, direction={direction}, "
-            f"type={trade_type}, timeframe={timeframe}"
+            f"判断結果: total={total}, direction={direction}, type={trade_type}"
         )
         for name, s in scores.items():
             logger.info(f"  {name}: {s:+d}")

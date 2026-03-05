@@ -120,21 +120,25 @@ class ScenarioRunner:
                 logger.info(f"[{self.label}] アクティブなBTC {self.market_timeframe}市場なし。スキップ。")
                 return
 
-            # 2. 3本柱リサーチ（実際のtoken_idを渡すことでPM板分析も動作）
-            logger.info(f"[{self.label}] 3本柱リサーチ開始...")
+            # 2. リサーチ前に残高取得（通知に使う）
+            balance = self.executor.get_balance()
+
+            # 3. 2本柱リサーチ
+            logger.info(f"[{self.label}] 2本柱リサーチ開始...")
             result = self.judge.get_composite_score(market["up_token"])
 
-            # 3. 方向決定（score=0 はデフォルトLONG）
-            direction = result["direction"]
-            if direction == "NEUTRAL":
-                direction = "LONG"
-                logger.info(f"[{self.label}] スコア0 → デフォルトLONGでエントリー")
+            # 4. |score|<2 は見送り（エントリー条件: |score|≥2）
+            if result["direction"] == "NEUTRAL":
+                logger.info(f"[{self.label}] score={result['total']} → シグナル不足・見送り")
+                self.notifier.notify_skip(result, self.label, balance)
+                return
 
-            # 4. ベットサイズ決定
+            direction = result["direction"]  # LONG or SHORT
+
+            # 5. ベットサイズ決定
             bet_size = self.state.get_bet_size()
 
-            # 5. 残高・ポジションチェック
-            balance = self.executor.get_balance()
+            # 6. 残高・ポジションチェック（キャッシュ値を再利用）
             valid, msg = self.money.validate_bet(bet_size, balance)
             if not valid:
                 logger.warning(f"[{self.label}] {msg}")
@@ -177,6 +181,7 @@ class ScenarioRunner:
                 "total_score": result["total"],
                 "market": market["question"],
                 "market_timeframe": self.market_timeframe,
+                "balance": balance,
             }
             try:
                 self.notifier.notify_entry_scenario(entry_data, self.label)
@@ -202,7 +207,8 @@ class ScenarioRunner:
             else:
                 self.state.record_result_flat(won, payout)
 
-            # 12. 結果通知
+            # 12. 結果通知（残高を再取得して反映）
+            balance_after = self.executor.get_balance()
             result_data = {
                 "won": won,
                 "pnl": payout - bet_size if won else -bet_size,
@@ -211,6 +217,7 @@ class ScenarioRunner:
                 "losses": self.state.losses,
                 "next_bet_size": self.state.get_bet_size(),
                 "market_timeframe": self.market_timeframe,
+                "balance": balance_after,
             }
             try:
                 self.notifier.notify_result_scenario(result_data, self.label)

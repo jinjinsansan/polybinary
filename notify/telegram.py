@@ -60,6 +60,10 @@ class TelegramNotifier:
         """シナリオ付きエントリー通知"""
         scores = data["scores"]
         tf = data.get("market_timeframe", "15m")
+        macro = scores.get("macro_trend", 0)
+        macd  = scores.get("macd_divergence", 0)
+        mom   = scores.get("momentum", 0)
+        balance = data.get("balance", 0.0)
         msg = (
             f"*{label} [{tf}] エントリー*\n"
             f"方向: {data['direction']}\n"
@@ -67,10 +71,12 @@ class TelegramNotifier:
             f"ベットサイズ: ${data['bet_size']}\n"
             f"ステップ: {data['step']}\n\n"
             f"*3本柱スコア*\n"
-            f"HL オンチェーン: {scores['hyperliquid_onchain']:+d}\n"
-            f"PM 参加者: {scores['polymarket_flow']:+d}\n"
-            f"テクニカル: {scores['technical_sr']:+d}\n"
-            f"合計: {data['total_score']:+d}"
+            f"マクロ(4h+1h):  {macro:+d}\n"
+            f"MACDダイバージェンス: {macd:+d}\n"
+            f"短期モメンタム: {mom:+d}\n"
+            f"合計: {data['total_score']:+d}\n\n"
+            f"*残高*\n"
+            f"キャッシュ: ${balance:.2f}"
         )
         self.send(msg, parse_mode="Markdown")
 
@@ -90,26 +96,30 @@ class TelegramNotifier:
         """シナリオ付き結果通知"""
         status = "勝ち" if data["won"] else "負け"
         tf = data.get("market_timeframe", "15m")
+        balance = data.get("balance", 0.0)
         msg = (
             f"*{label} [{tf}] 結果: {status}*\n"
             f"損益: ${data['pnl']:+.2f}\n"
             f"セッション損益: ${data['session_pnl']:+.2f}\n"
             f"戦績: {data['wins']}勝 {data['losses']}敗\n"
-            f"次のベット: ${data['next_bet_size']}"
+            f"次のベット: ${data['next_bet_size']}\n\n"
+            f"*残高*\n"
+            f"キャッシュ: ${balance:.2f}"
         )
         self.send(msg, parse_mode="Markdown")
 
-    def notify_skip(self, result: dict, label: str = ""):
+    def notify_skip(self, result: dict, label: str = "", balance: float = 0.0):
         """スキップ通知（プレーンテキスト）"""
         score = result.get("total", 0)
         scores = result.get("scores", {})
         prefix = f"[{label}] " if label else ""
-        hl  = scores.get("hyperliquid_onchain", 0)
-        pm  = scores.get("polymarket_flow", 0)
-        tec = scores.get("technical_sr", 0)
+        macro = scores.get("macro_trend", 0)
+        macd  = scores.get("macd_divergence", 0)
+        mom   = scores.get("momentum", 0)
         self.send(
             f"{prefix}見送り score={score:+d}\n"
-            f"HL={hl:+d} PM={pm:+d} Tech={tec:+d}"
+            f"Macro={macro:+d} MACD={macd:+d} Mom={mom:+d}\n"
+            f"キャッシュ: ${balance:.2f}"
         )
 
     def notify_error(self, error: str):

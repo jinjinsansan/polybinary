@@ -1,9 +1,12 @@
 """Polymarket BTC Binary Options Auto-Trading Bot - クアッドシナリオ版
 
 Scenario A (15m 順張り): エントリー :00, :30 | 1-2-3打法 $1/$2/$3
-Scenario B (15m 逆張り): エントリー :15, :45 | 1-2-3打法 $1/$2/$3
+Scenario B (15m 順張り): エントリー :15, :45 | 1-2-3打法 $1/$2/$3
 Scenario C (5m  順張り): エントリー :00, :20, :40 | 1-2-3打法 $1/$2/$3
-Scenario D (5m  逆張り): エントリー :10, :30, :50 | 1-2-3打法 $1/$2/$3
+Scenario D (5m  順張り): エントリー :10, :30, :50 | 1-2-3打法 $1/$2/$3
+
+シグナル: 3本柱（マクロ4h+1h / MACDダイバージェンス / 短期モメンタム）合計-4〜+4
+エントリー条件: |score|≥2
 """
 
 import argparse
@@ -61,9 +64,9 @@ from engine.executor import OrderExecutor
 from engine.judge import TradingJudge
 from engine.money import MoneyManager
 from notify.telegram import TelegramNotifier
-from research.hyperliquid import HyperLiquidAnalyzer
-from research.polymarket import PolymarketAnalyzer
-from research.technical import TechnicalAnalyzer
+from research.macro import MacroTrendAnalyzer
+from research.macd_divergence import MACDDivergenceAnalyzer
+from research.momentum import MomentumAnalyzer
 
 
 def _is_process_running(pid: int) -> bool:
@@ -139,11 +142,9 @@ def main():
     money = MoneyManager(max_position_usd=config["max_position_usd"])
 
     analyzers = {
-        "hl": HyperLiquidAnalyzer(),
-        "pm": PolymarketAnalyzer(executor.client),
-        "tech": TechnicalAnalyzer(
-            candle_count=config.get("technical_candle_count", 100),
-        ),
+        "macro":    MacroTrendAnalyzer(),
+        "macd":     MACDDivergenceAnalyzer(),
+        "momentum": MomentumAnalyzer(),
     }
     judge = TradingJudge(analyzers)
     notifier = TelegramNotifier(config["telegram_token"], config["telegram_chat_id"])
@@ -170,7 +171,7 @@ def main():
     runner_b = ScenarioRunner(
         label="Scenario B",
         slot_minutes=[15, 45],
-        trade_type="逆張り",
+        trade_type="順張り",
         use_martingale=True,
         state=state_b,
         config=config,
@@ -198,7 +199,7 @@ def main():
     runner_d = ScenarioRunner(
         label="Scenario D",
         slot_minutes=[10, 30, 50],
-        trade_type="逆張り",
+        trade_type="順張り",
         use_martingale=True,
         state=state_d,
         config=config,
