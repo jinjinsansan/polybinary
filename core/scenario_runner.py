@@ -123,13 +123,13 @@ class ScenarioRunner:
             # 2. リサーチ前に残高取得（通知に使う）
             balance = self.executor.get_balance()
 
-            # 3. 2本柱リサーチ
-            logger.info(f"[{self.label}] 2本柱リサーチ開始...")
-            result = self.judge.get_composite_score(market["up_token"])
+            # 3. リサーチ（多源シグナル）
+            logger.info(f"[{self.label}] シグナル計算開始...")
+            result = self.judge.get_composite_score(market)
 
-            # 4. |score|<2 は見送り（エントリー条件: |score|≥2）
+            # 4. score=0（完全中立）のみ見送り
             if result["direction"] == "NEUTRAL":
-                logger.info(f"[{self.label}] score={result['total']} → シグナル不足・見送り")
+                logger.info(f"[{self.label}] score=0 → 方向感なし・見送り")
                 self.notifier.notify_skip(result, self.label, balance)
                 return
 

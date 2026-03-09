@@ -65,19 +65,16 @@ class MacroTrendAnalyzer:
         return 0
 
     def score(self) -> int:
+        """
+        重みをフィルタ寄りに縮小（最大 ±1）。
+        両足が一致かつ非ゼロならその方向(+1/-1)、それ以外は0。
+        """
         try:
             trend_4h = self._trend("4h")
             trend_1h = self._trend("1h")
 
-            # 両足が一致 → ±2、片方のみ → ±1、相反 → 0
             if trend_4h == trend_1h and trend_4h != 0:
-                result = trend_4h * 2
-            elif trend_4h != 0 and trend_1h == 0:
-                result = trend_4h
-            elif trend_4h == 0 and trend_1h != 0:
-                result = trend_1h
-            elif trend_4h != 0 and trend_1h != 0 and trend_4h != trend_1h:
-                result = 0  # 相反シグナル → 中立
+                result = trend_4h  # 一致時のみ採用（±1）
             else:
                 result = 0
 

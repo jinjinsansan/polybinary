@@ -149,6 +149,76 @@ class OrderExecutor:
 
         raise Exception(f"FOK注文失敗: {prices_to_try} 全価格で約定不能")
 
+    def place_limit_bet(self, token_id: str, amount_usd: float, price: float = 0.50) -> dict:
+        """指値注文（GTC）を発注する
+
+        Args:
+            token_id: トークンID
+            amount_usd: 投入するUSD額
+            price: 指値価格（デフォルト0.50）
+        Returns:
+            注文結果 dict（orderIDを含む）
+        """
+        size = self._calc_size(amount_usd, price)
+
+        if self.dry_run:
+            logger.info(f"[DRY RUN] LIMIT BET: token={token_id[:20]}..., ${amount_usd} ({size:.1f}枚 @ {price})")
+            return {"status": "dry_run", "orderID": "dry_run_limit", "size": size, "price": price}
+
+        order_args = OrderArgs(
+            price=price,
+            size=size,
+            side=BUY,
+            token_id=token_id,
+        )
+
+        auth_retried = False
+        for attempt in range(2):
+            try:
+                signed_order = self.client.create_order(order_args)
+                result = self.client.post_order(signed_order, OrderType.GTC)
+                logger.info(f"指値注文発注: {result}")
+                return result
+            except Exception as e:
+                err_str = str(e)
+                if ("401" in err_str or "Unauthorized" in err_str) and not auth_retried:
+                    logger.warning("指値注文で認証エラー。API認証を再取得して再試行...")
+                    self._refresh_api_creds()
+                    auth_retried = True
+                    continue
+                raise
+
+        raise Exception("指値注文失敗: 認証リトライ後も失敗")
+
+    def check_order_filled(self, order_id: str) -> str | None:
+        """注文の約定状態を確認
+
+        Returns:
+            "matched" (約定済み), "live" (未約定), None (エラー)
+        """
+        if self.dry_run:
+            return "matched"
+        try:
+            order = self.client.get_order(order_id)
+            if isinstance(order, dict):
+                return order.get("status", None)
+            return None
+        except Exception as e:
+            logger.warning(f"注文状態確認エラー: {e}")
+            return None
+
+    def cancel_order(self, order_id: str) -> bool:
+        """未約定の注文をキャンセル"""
+        if self.dry_run:
+            return True
+        try:
+            self.client.cancel(order_id)
+            logger.info(f"注文キャンセル: {order_id}")
+            return True
+        except Exception as e:
+            logger.warning(f"注文キャンセルエラー: {e}")
+            return False
+
     def get_balance(self) -> float:
         """Polymarket上のUSDC残高を取得"""
         if self.dry_run:

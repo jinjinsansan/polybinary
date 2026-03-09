@@ -63,6 +63,9 @@ class TelegramNotifier:
         macro = scores.get("macro_trend", 0)
         macd  = scores.get("macd_divergence", 0)
         mom   = scores.get("momentum", 0)
+        ob    = scores.get("orderbook", 0)
+        st    = scores.get("structure", 0)
+        tf    = scores.get("time_filter", 0)
         balance = data.get("balance", 0.0)
         msg = (
             f"*{label} [{tf}] エントリー*\n"
@@ -70,10 +73,12 @@ class TelegramNotifier:
             f"タイプ: {data['trade_type']}\n"
             f"ベットサイズ: ${data['bet_size']}\n"
             f"ステップ: {data['step']}\n\n"
-            f"*3本柱スコア*\n"
+            f"*シグナル*\n"
             f"マクロ(4h+1h):  {macro:+d}\n"
             f"MACDダイバージェンス: {macd:+d}\n"
             f"短期モメンタム: {mom:+d}\n"
+            f"板インバランス: {ob:+d}\n"
+            f"構造: {st:+d}  時間帯: {tf:+d}\n"
             f"合計: {data['total_score']:+d}\n\n"
             f"*残高*\n"
             f"キャッシュ: ${balance:.2f}"
@@ -116,11 +121,29 @@ class TelegramNotifier:
         macro = scores.get("macro_trend", 0)
         macd  = scores.get("macd_divergence", 0)
         mom   = scores.get("momentum", 0)
+        ob    = scores.get("orderbook", 0)
+        st    = scores.get("structure", 0)
+        tf    = scores.get("time_filter", 0)
         self.send(
             f"{prefix}見送り score={score:+d}\n"
-            f"Macro={macro:+d} MACD={macd:+d} Mom={mom:+d}\n"
+            f"Macro={macro:+d} MACD={macd:+d} Mom={mom:+d} OB={ob:+d} ST={st:+d} TF={tf:+d}\n"
             f"キャッシュ: ${balance:.2f}"
         )
+
+    def notify_entry_mf(self, data: dict, label: str):
+        """MF/MRエントリー通知"""
+        strategy = data.get("strategy", "MR")
+        balance = data.get("balance", 0.0)
+        msg = (
+            f"[{label} {strategy}] エントリー\n"
+            f"方向: {data['direction']}\n"
+            f"前回結果: {data['prev_result']} → {'同方向' if strategy == 'MF' else '逆方向'}\n"
+            f"ベットサイズ: ${data['bet_size']}\n"
+            f"ステップ: {data['step']}\n"
+            f"市場: {data['market']}\n"
+            f"残高: ${balance:.2f}"
+        )
+        self.send(msg)
 
     def notify_error(self, error: str):
         """エラー通知（プレーンテキスト - 特殊文字を含む場合に安全）"""

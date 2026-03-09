@@ -8,16 +8,17 @@ import requests
 logger = logging.getLogger("polymarket-bot.research.momentum")
 
 HYPERLIQUID_API = "https://api.hyperliquid.xyz/info"
-CANDLE_COUNT = 8   # 直近8本を取得して最新5本を判定
+CANDLE_COUNT = 12   # 少し余裕をもって取得
 
 
 class MomentumAnalyzer:
-    """直近5本の15分足ローソク足から短期モメンタムを判定
+    """直近5本の15分足ローソクから短期モメンタムを判定
 
     スコア:
-        +1: 陽線3本以上（上昇モメンタム）
-        -1: 陰線3本以上（下落モメンタム）
-         0: 混在（方向感なし）
+        +1: 実体合計が正 & 陽線3本以上
+        -1: 実体合計が負 & 陰線3本以上
+         0: それ以外
+    （ヒゲを無視しないため実体合計を採用）
     """
 
     def _get_candles_15m(self) -> list[dict]:
@@ -46,18 +47,20 @@ class MomentumAnalyzer:
                 return 0
 
             recent = candles[-5:]  # 直近5本
-            bullish = sum(1 for c in recent if float(c["c"]) > float(c["o"]))
-            bearish = sum(1 for c in recent if float(c["c"]) < float(c["o"]))
+            bodies = [float(c["c"]) - float(c["o"]) for c in recent]
+            body_sum = sum(bodies)
+            bullish = sum(1 for b in bodies if b > 0)
+            bearish = sum(1 for b in bodies if b < 0)
 
-            if bullish >= 3:
+            if body_sum > 0 and bullish >= 3:
                 result = +1
-            elif bearish >= 3:
+            elif body_sum < 0 and bearish >= 3:
                 result = -1
             else:
                 result = 0
 
             logger.info(
-                f"短期モメンタム 15m: 陽線{bullish}本 陰線{bearish}本 → {result:+d}"
+                f"短期モメンタム 15m: 実体合計={body_sum:+.2f} 陽線{bullish}本 陰線{bearish}本 → {result:+d}"
             )
             return result
 

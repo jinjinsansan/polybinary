@@ -9,10 +9,7 @@ logs/
 *.stop
 
 # ステートファイル（各自の取引状態）
-state_a.json
-state_b.json
-state_c.json
-state_d.json
+state_*.json
 
 # Python
 __pycache__/
@@ -27,3 +24,5 @@ venv/
 # その他
 bingx-agent-prompt.md
 polymarket-bot-spec.md
+*.txt
+*.xlsx
